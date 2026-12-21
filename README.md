@@ -935,8 +935,46 @@ evaluation results should be recorded separately.
 Public website and MCP endpoint URLs will be added after deployment and remote testing.
 
 ---
+## 23 Account Management and Security
 
-## 23. Limitations
+Twiggy Genie provides:
+
+- Secure registration and login
+- Personal profile management
+- Dietary preferences and allergen restrictions
+- Delivery address and budget management
+- Password changes with current-password verification
+- Email changes with current-password verification
+- Recovery code generation
+- Forgotten password recovery using single-use codes
+- Revocation of existing sessions after credential changes
+- Session restoration after page refresh
+
+Recovery codes are randomly generated, stored as hashes,
+expire after 180 days and can only be used once.
+
+Password recovery requires a previously generated recovery
+code. Email-based recovery and email ownership verification
+are not implemented.
+
+### Automated API Tests
+
+| Test category | Passed |
+|---|---:|
+| Existing API functionality | 5/5 |
+| Account security | 6/6 |
+| Password recovery | 4/4 |
+| Total | 15/15 |
+
+Local execution time: 142.839 seconds.
+
+Run the test suite:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+## 24. Limitations
 
 - The platform is a simulated food ordering application.
 - No real payments or restaurant fulfilment occur.
@@ -951,7 +989,7 @@ Public website and MCP endpoint URLs will be added after deployment and remote t
 
 ---
 
-## 24. Future Enhancements
+## 25. Future Enhancements
 
 - Persistent conversation history.
 - Group food ordering.
@@ -966,7 +1004,7 @@ Public website and MCP endpoint URLs will be added after deployment and remote t
 
 ---
 
-## 25. Author
+## 26. Author
 
 **Gaurav Dinesh Ahirrao**
 
@@ -978,7 +1016,7 @@ GitHub: [ahirraogaurav](https://github.com/ahirraogaurav)
 
 ---
 
-## 26. Acknowledgements
+## 27. Acknowledgements
 
 - India AI Open by AccioJob
 - Official Twiggy Genie competition dataset

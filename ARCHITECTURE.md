@@ -599,7 +599,37 @@ and retains DNS rebinding protection.
 Remote MCP connection, order preview and simulated
 order placement have been successfully demonstrated.
 
-## 19. Limitations and Future Improvements
+## 19. Account Recovery Architecture
+
+The account recovery system uses FastAPI and PostgreSQL
+without requiring an external email service.
+
+### Recovery database tables
+
+- recovery_codes: stores hashed recovery codes,
+  user IDs, creation times and expiration times.
+- recovery_attempts: stores recovery request rate limits.
+
+### Recovery APIs
+
+| Method | Endpoint |
+|---|---|
+| PUT | /api/auth/change-password |
+| PUT | /api/auth/change-email |
+| POST | /api/auth/recovery-code |
+| POST | /api/auth/reset-password |
+
+Recovery codes are single-use and consumed within
+a database transaction.
+
+Successful password resets revoke existing bearer tokens.
+Generating a replacement recovery code invalidates
+the previous code.
+
+Email ownership verification is outside the current
+prototype scope.
+
+## 20. Limitations and Future Improvements
 
 - No real payments or restaurant fulfilment.
 - Delivery ETA is simulated.

@@ -1,12 +1,20 @@
 from contextlib import asynccontextmanager
 from typing import Annotated
 from fastapi import Query
+from pydantic import SecretStr
 from . import commerce
 from .models import Diet
 from fastapi import FastAPI, Depends, Header
 from fastapi.responses import JSONResponse
 from .models import CartChange
 from . import store
+import re
+import secrets
+import hashlib
+import time as recovery_clock
+
+from fastapi import Request, Response
+from psycopg.errors import UniqueViolation
 from fastapi import Request
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
@@ -141,8 +149,679 @@ def login(data: Login):
         data.email,
         data.password
     )
+# =========================================
+# CHANGE PASSWORD API
+# =========================================
+
+class ChangePasswordRequest(BaseModel):
+
+    current_password: SecretStr
+    new_password: SecretStr
+    confirm_password: SecretStr
 
 
+@app.put("/api/auth/change-password")
+def change_password(
+    data: ChangePasswordRequest,
+    auth: Auth
+):
+
+    uid = auth[0]
+
+    current_password = data.current_password.get_secret_value()
+    new_password = data.new_password.get_secret_value()
+    confirm_password = data.confirm_password.get_secret_value()
+
+    if new_password != confirm_password:
+
+        raise HTTPException(
+            status_code=400,
+            detail="New passwords do not match"
+        )
+
+    if not 15 <= len(new_password) <= 200:
+
+        raise HTTPException(
+            status_code=400,
+            detail="New password must contain 15 to 200 characters"
+        )
+
+    if not current_password or len(current_password) > 200:
+
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid current password"
+        )
+
+    with store.tx(write=True, uid=uid) as conn:
+
+        user = conn.execute(
+            """
+            SELECT email, password
+            FROM users
+            WHERE id = %s
+            """,
+            (uid,)
+        ).fetchone()
+
+        if not user:
+
+            raise HTTPException(
+                status_code=404,
+                detail="User not found"
+            )
+
+        if not user["email"] or not user["password"]:
+
+            raise HTTPException(
+                status_code=403,
+                detail="Password changes require a registered account"
+            )
+
+        if not store.verify_password(
+            current_password,
+            user["password"]
+        ):
+
+            raise HTTPException(
+                status_code=400,
+                detail="Current password is incorrect"
+            )
+
+        if new_password == current_password:
+
+            raise HTTPException(
+                status_code=400,
+                detail="New password must be different"
+            )
+
+        password_hash = store.hash_password(new_password)
+
+        conn.execute(
+            """
+            UPDATE users
+            SET password = %s
+            WHERE id = %s
+            """,
+            (password_hash, uid)
+        )
+
+        # Revoke all existing authentication tokens
+
+        conn.execute(
+            """
+            DELETE FROM tokens
+            WHERE user_id = %s
+            """,
+            (uid,)
+        )
+        conn.execute(
+    """
+    DELETE FROM recovery_codes
+    WHERE user_id = %s
+    """,
+    (uid,)
+)
+
+    return {
+        "success": True,
+        "message": "Password updated successfully. Please sign in again."
+    }
+# =========================================
+# CHANGE EMAIL API
+# =========================================
+
+class ChangeEmailRequest(BaseModel):
+
+    new_email: str
+
+    current_password: SecretStr
+
+
+@app.put("/api/auth/change-email")
+def change_email(
+    data: ChangeEmailRequest,
+    auth: Auth
+):
+
+    uid = auth[0]
+
+    new_email = data.new_email.strip().lower()
+
+    current_password = data.current_password.get_secret_value()
+
+    # Basic email format validation
+
+    if (
+        len(new_email) > 254
+        or not re.fullmatch(
+            r"[^@\s]+@[^@\s]+\.[^@\s]+",
+            new_email
+        )
+    ):
+
+        raise HTTPException(
+            status_code=400,
+            detail="Enter a valid email address"
+        )
+
+    if not current_password or len(current_password) > 200:
+
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid current password"
+        )
+
+    try:
+
+        with store.tx(write=True, uid=uid) as conn:
+
+            # Retrieve the authenticated user
+
+            user = conn.execute(
+                """
+                SELECT email, password
+                FROM users
+                WHERE id = %s
+                """,
+                (uid,)
+            ).fetchone()
+
+            if not user:
+
+                raise HTTPException(
+                    status_code=404,
+                    detail="User not found"
+                )
+
+            if not user["email"] or not user["password"]:
+
+                raise HTTPException(
+                    status_code=403,
+                    detail="A registered account is required"
+                )
+
+            # Verify current password
+
+            if not store.verify_password(
+                current_password,
+                user["password"]
+            ):
+
+                raise HTTPException(
+                    status_code=400,
+                    detail="Current password is incorrect"
+                )
+
+            # Prevent unnecessary changes
+
+            if user["email"].lower() == new_email:
+
+                raise HTTPException(
+                    status_code=400,
+                    detail="New email is the same as your current email"
+                )
+
+            # Check for an existing account
+
+            existing = conn.execute(
+                """
+                SELECT id
+                FROM users
+                WHERE LOWER(email) = %s
+                AND id <> %s
+                """,
+                (new_email, uid)
+            ).fetchone()
+
+            if existing:
+
+                raise HTTPException(
+                    status_code=409,
+                    detail="Email address is unavailable"
+                )
+
+            # Update email address
+
+            conn.execute(
+                """
+                UPDATE users
+                SET email = %s
+                WHERE id = %s
+                """,
+                (new_email, uid)
+            )
+
+            # Revoke existing authentication tokens
+
+            conn.execute(
+                """
+                DELETE FROM tokens
+                WHERE user_id = %s
+                """,
+                (uid,)
+            )
+            conn.execute(
+    """
+    DELETE FROM recovery_codes
+    WHERE user_id = %s
+    """,
+    (uid,)
+)
+
+    except UniqueViolation:
+
+        raise HTTPException(
+            status_code=409,
+            detail="Email address is unavailable"
+        ) from None
+
+    return {
+        "success": True,
+        "email": new_email,
+        "message": "Email updated successfully. Please sign in again."
+    }
+
+# =========================================
+# ACCOUNT PASSWORD RECOVERY
+# =========================================
+
+RECOVERY_EXPIRY_DAYS = 180
+
+
+class RecoveryCodeRequest(BaseModel):
+
+    current_password: SecretStr
+
+
+class ResetPasswordRequest(BaseModel):
+
+    email: str
+
+    recovery_code: SecretStr
+
+    new_password: SecretStr
+
+    confirm_password: SecretStr
+
+
+# HASH RECOVERY CODE
+
+def recovery_code_hash(code: str):
+
+    return hashlib.sha256(
+        code.encode("utf-8")
+    ).hexdigest()
+
+
+# RATE LIMIT RECOVERY REQUESTS
+
+def limit_recovery_request(
+    request: Request,
+    identity: str,
+    purpose: str
+):
+
+    now = int(recovery_clock.time())
+
+    window = now // 900
+
+    expires = (window + 1) * 900
+
+    client_ip = (
+        request.client.host
+        if request.client
+        else "unknown"
+    )
+
+    def count_attempt(conn, key):
+
+        bucket = recovery_code_hash(
+            key
+        )
+
+        result = conn.execute(
+            """
+            INSERT INTO recovery_attempts
+            (bucket_key, attempts, expires)
+            VALUES (%s, 1, %s)
+
+            ON CONFLICT (bucket_key)
+            DO UPDATE SET
+                attempts = LEAST(
+                    recovery_attempts.attempts + 1,
+                    1000000
+                )
+
+            RETURNING attempts
+            """,
+            (bucket, expires)
+        ).fetchone()
+
+        return result["attempts"]
+
+    with store.tx(write=True) as conn:
+
+        conn.execute(
+            """
+            DELETE FROM recovery_attempts
+            WHERE expires < %s
+            """,
+            (now,)
+        )
+
+        ip_attempts = count_attempt(
+            conn,
+
+            f"{purpose}:ip:{client_ip}:{window}"
+        )
+
+        allowed = ip_attempts <= 30
+
+        if allowed:
+
+            account_attempts = count_attempt(
+                conn,
+
+                f"{purpose}:account:{client_ip}:{identity}:{window}"
+            )
+
+            allowed = account_attempts <= 5
+
+    if not allowed:
+
+        raise HTTPException(
+            status_code=429,
+            detail="Too many attempts. Try again later."
+        )
+
+
+# =========================================
+# GENERATE RECOVERY CODE
+# =========================================
+
+@app.post("/api/auth/recovery-code")
+def generate_recovery_code(
+    data: RecoveryCodeRequest,
+    auth: Auth,
+    request: Request,
+    response: Response
+):
+
+    uid = auth[0]
+
+    limit_recovery_request(
+        request,
+        uid,
+        "generate"
+    )
+
+    current_password = (
+        data.current_password.get_secret_value()
+    )
+
+    if (
+        not current_password
+        or len(current_password) > 200
+    ):
+
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid current password"
+        )
+
+    with store.tx(write=True, uid=uid) as conn:
+
+        user = conn.execute(
+            """
+            SELECT email, password
+            FROM users
+            WHERE id = %s
+            """,
+            (uid,)
+        ).fetchone()
+
+        if (
+            not user
+            or not user["email"]
+            or not user["password"]
+        ):
+
+            raise HTTPException(
+                status_code=403,
+                detail="Registered account required"
+            )
+
+        if not store.verify_password(
+            current_password,
+            user["password"]
+        ):
+
+            raise HTTPException(
+                status_code=400,
+                detail="Current password is incorrect"
+            )
+
+        # Generate a cryptographically random code
+
+        code = secrets.token_urlsafe(32)
+
+        code_hash = recovery_code_hash(code)
+
+        created = recovery_clock.time()
+
+        expires = (
+            created
+            + RECOVERY_EXPIRY_DAYS * 86400
+        )
+
+        conn.execute(
+            """
+            INSERT INTO recovery_codes
+            (user_id, code_hash, created, expires)
+
+            VALUES (%s, %s, %s, %s)
+
+            ON CONFLICT (user_id)
+            DO UPDATE SET
+                code_hash = EXCLUDED.code_hash,
+                created = EXCLUDED.created,
+                expires = EXCLUDED.expires
+            """,
+            (
+                uid,
+                code_hash,
+                created,
+                expires
+            )
+        )
+
+    response.headers["Cache-Control"] = "no-store"
+
+    return {
+
+        "success": True,
+
+        "recovery_code": code,
+
+        "expires_at": expires,
+
+        "message": (
+            "Save this recovery code privately. "
+            "It can only be used once."
+        )
+
+    }
+
+
+# =========================================
+# RESET FORGOTTEN PASSWORD
+# =========================================
+
+@app.post("/api/auth/reset-password")
+def reset_password(
+    data: ResetPasswordRequest,
+    request: Request
+):
+
+    email = data.email.strip().lower()
+
+    limit_recovery_request(
+        request,
+        email[:254],
+        "reset"
+    )
+
+    code = (
+        data.recovery_code
+        .get_secret_value()
+        .strip()
+    )
+
+    new_password = (
+        data.new_password
+        .get_secret_value()
+    )
+
+    confirm_password = (
+        data.confirm_password
+        .get_secret_value()
+    )
+
+    if new_password != confirm_password:
+
+        raise HTTPException(
+            status_code=400,
+            detail="New passwords do not match"
+        )
+
+    if not 15 <= len(new_password) <= 200:
+
+        raise HTTPException(
+            status_code=400,
+            detail="Password must contain 15 to 200 characters"
+        )
+
+    invalid_recovery = HTTPException(
+        status_code=400,
+        detail="Invalid or expired recovery code"
+    )
+
+    if (
+        len(email) > 254
+        or not re.fullmatch(
+            r"[A-Za-z0-9_-]{43}",
+            code
+        )
+    ):
+
+        raise invalid_recovery
+
+    code_hash = recovery_code_hash(code)
+
+    with store.tx(write=True) as conn:
+
+        # Find the recovery-code owner
+
+        recovery = conn.execute(
+            """
+            SELECT user_id
+            FROM recovery_codes
+            WHERE code_hash = %s
+            AND expires > %s
+            """,
+            (
+                code_hash,
+                recovery_clock.time()
+            )
+        ).fetchone()
+
+        if not recovery:
+
+            raise invalid_recovery
+
+        uid = recovery["user_id"]
+
+        # Lock the user during password reset
+
+        user = conn.execute(
+            """
+            SELECT id, email, password
+            FROM users
+            WHERE id = %s
+            FOR UPDATE
+            """,
+            (uid,)
+        ).fetchone()
+
+        if (
+            not user
+            or not user["email"]
+            or user["email"].lower() != email
+            or not user["password"]
+        ):
+
+            raise invalid_recovery
+
+        # Consume the recovery code
+
+        consumed = conn.execute(
+            """
+            DELETE FROM recovery_codes
+            WHERE user_id = %s
+            AND code_hash = %s
+            AND expires > %s
+            RETURNING user_id
+            """,
+            (
+                uid,
+                code_hash,
+                recovery_clock.time()
+            )
+        ).fetchone()
+
+        if not consumed:
+
+            raise invalid_recovery
+
+        # Update password
+
+        password_hash = store.hash_password(
+            new_password
+        )
+
+        conn.execute(
+            """
+            UPDATE users
+            SET password = %s
+            WHERE id = %s
+            """,
+            (
+                password_hash,
+                uid
+            )
+        )
+
+        # Revoke previous login sessions
+
+        conn.execute(
+            """
+            DELETE FROM tokens
+            WHERE user_id = %s
+            """,
+            (uid,)
+        )
+
+    return {
+
+        "success": True,
+
+        "message": (
+            "Password reset successfully. "
+            "Please sign in with your new password."
+        )
+
+    }
 # Retrieve authenticated user profile
 @app.get("/api/profile")
 def profile(auth: Auth):

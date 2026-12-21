@@ -1,6 +1,7 @@
 from typing import Literal
 from pydantic import BaseModel, Field
-
+import re
+from pydantic import field_validator
 
 # Supported dietary preferences
 Diet = Literal[
@@ -34,9 +35,38 @@ class Profile(BaseModel):
 
 # User registration
 class Signup(Profile):
-    email: str = Field(min_length=3, max_length=254)
-    password: str = Field(min_length=8, max_length=200)
-    name: str = Field(default="Food explorer", max_length=100)
+
+    email: str = Field(
+        min_length=3,
+        max_length=254
+    )
+
+    password: str = Field(
+        min_length=15,
+        max_length=200
+    )
+
+    name: str = Field(
+        default="Food explorer",
+        max_length=100
+    )
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value):
+
+        value = value.strip().lower()
+
+        if not re.fullmatch(
+            r"[^@\s]+@[^@\s]+\.[^@\s]+",
+            value
+        ):
+
+            raise ValueError(
+                "Enter a valid email address"
+            )
+
+        return value
 
 
 # User login

@@ -135,9 +135,13 @@ function setAuthMode(mode) {
   $("login-tab").classList.toggle("selected", !signup); $("signup-tab").classList.toggle("selected", signup);
   $("login-tab").setAttribute("aria-pressed", String(!signup));
   $("signup-tab").setAttribute("aria-pressed", String(signup));
+  $("forgot-password-button").hidden = signup;
   document.querySelector(".signup-field").hidden = !signup;
   $("signup-fields").hidden = !signup;
-  $("auth-form").elements.password.minLength = signup ? 8 : 1;
+  $("auth-form").elements.password.minLength =
+    signup ? 15 : 1;
+
+  updateSignupPasswordLength();
   $("auth-form").elements.password.autocomplete = signup ? "new-password" : "current-password";
   $("auth-submit").textContent = signup ? "Create account" : "Sign in";
   showError($("auth-error"), "");
@@ -574,11 +578,13 @@ async function openApp(token) {
   }
 }
 function endSession() {
+  resetAccountSecurityForms();
+
   sessionStorage.removeItem(
     "twiggy_active_view"
-);
+  );
 
-$("session-restore").hidden = true;
+  $("session-restore").hidden = true;
   favoritesRequestId++;
 
   $("favorites-list")?.replaceChildren();
@@ -596,6 +602,15 @@ $("session-restore").hidden = true;
   showPublicHome();
 }
 function applyProfile(profile) {
+  const securitySection = document.querySelector(
+    ".account-security"
+  );
+
+  if (securitySection) {
+
+    securitySection.hidden = !profile.email;
+
+  }
   const name = profile.name || "Food explorer";
   $("profile-name-input").value = name;
   $("header-name").textContent = name;
@@ -1947,8 +1962,8 @@ $("mobile-cart-jump")?.addEventListener("click", () => document.querySelector(".
 setAuthMode("login");
 
 $("showcase-demo-button").addEventListener(
-    "click",
-    startDemo
+  "click",
+  startDemo
 );
 
 
@@ -2270,124 +2285,912 @@ $("confirm-password-toggle").addEventListener(
 
 async function initializeWebsite() {
 
-    const token = getStoredToken();
+  const token = getStoredToken();
 
-    const savedView = sessionStorage.getItem(
-        "twiggy_active_view"
-    );
+  const savedView = sessionStorage.getItem(
+    "twiggy_active_view"
+  );
 
-    const allowedViews = [
-        "chat",
-        "orders",
-        "favorites",
-        "profile"
-    ];
+  const allowedViews = [
+    "chat",
+    "orders",
+    "favorites",
+    "profile"
+  ];
 
-    const targetView = allowedViews.includes(
-        savedView
-    ) ? savedView : "chat";
+  const targetView = allowedViews.includes(
+    savedView
+  ) ? savedView : "chat";
 
 
-    // User is not logged in
+  // User is not logged in
 
-    if (!token) {
+  if (!token) {
 
-        $("session-restore").hidden = true;
+    $("session-restore").hidden = true;
 
-        showPublicHome();
+    showPublicHome();
 
-        return;
+    return;
+  }
+
+
+  // Restore the existing session
+
+  $("home-screen").hidden = true;
+
+  $("auth-screen").hidden = true;
+
+  $("app-shell").hidden = true;
+
+  $("session-restore").hidden = false;
+
+  $("restore-message").textContent =
+    "Restoring your account...";
+
+  $("restore-retry").hidden = true;
+
+  $("restore-signout").hidden = true;
+
+  setAuthLoading(true);
+
+  try {
+
+    await openApp(token);
+
+    if (!state.token || !state.profile) {
+
+      throw new Error(
+        "Unable to restore session"
+      );
+
     }
-
-
-    // Restore the existing session
 
     $("home-screen").hidden = true;
 
     $("auth-screen").hidden = true;
 
-    $("app-shell").hidden = true;
+    $("app-shell").hidden = false;
+
+    $("session-restore").hidden = true;
+
+    setView(targetView);
+
+  } catch (error) {
+
+    console.error(
+      "Session restore error:",
+      error
+    );
+
+    // Invalid or expired login token
+
+    if (!state.token) {
+
+      $("session-restore").hidden = true;
+
+      showPublicHome();
+
+      return;
+    }
+
+    // Temporary loading error
 
     $("session-restore").hidden = false;
 
     $("restore-message").textContent =
-        "Restoring your account...";
+      "Unable to connect. Please try again.";
 
-    $("restore-retry").hidden = true;
+    $("restore-retry").hidden = false;
 
-    $("restore-signout").hidden = true;
+    $("restore-signout").hidden = false;
 
-    setAuthLoading(true);
+  } finally {
 
-    try {
+    setAuthLoading(false);
 
-        await openApp(token);
+  }
 
-        if (!state.token || !state.profile) {
+}
 
-            throw new Error(
-                "Unable to restore session"
-            );
 
-        }
+$("restore-retry").addEventListener(
+  "click",
+  initializeWebsite
+);
 
-        $("home-screen").hidden = true;
+$("restore-signout").addEventListener(
+  "click",
+  endSession
+);
+// ========================================
+// ACCOUNT SECURITY
+// ========================================
 
-        $("auth-screen").hidden = true;
+function resetAccountSecurityForms() {
+    
 
-        $("app-shell").hidden = false;
+$("generateRecoveryForm")?.reset();
 
-        $("session-restore").hidden = true;
+clearRecoveryCode();
+  $("changeEmailForm")?.reset();
+  $("changePasswordForm")?.reset();
 
-        setView(targetView);
+  document
+    .querySelectorAll(".security-message")
+    .forEach(message => {
 
-    } catch (error) {
+      message.textContent = "";
+      message.className = "security-message";
 
-        console.error(
-            "Session restore error:",
-            error
+    });
+
+  document
+    .querySelectorAll("[data-password-target]")
+    .forEach(button => {
+
+      const input = $(
+        button.dataset.passwordTarget
+      );
+
+      if (input) {
+        input.type = "password";
+      }
+
+      button.textContent = "Show";
+
+      button.setAttribute(
+        "aria-pressed",
+        "false"
+      );
+
+    });
+
+  document
+    .querySelectorAll(".security-card")
+    .forEach(card => {
+
+      card.open = false;
+
+    });
+
+}
+
+
+function showSecurityMessage(
+  elementId,
+  message,
+  type = "error"
+) {
+
+  const element = $(elementId);
+
+  if (!element) return;
+
+  element.textContent = message;
+
+  element.className =
+    `security-message ${type}`;
+
+}
+
+
+// PASSWORD VISIBILITY
+
+document
+  .querySelectorAll("[data-password-target]")
+  .forEach(button => {
+
+    button.setAttribute(
+      "aria-pressed",
+      "false"
+    );
+
+    button.addEventListener("click", () => {
+
+      const input = $(
+        button.dataset.passwordTarget
+      );
+
+      if (!input) return;
+
+      const visible =
+        input.type === "password";
+
+      input.type =
+        visible ? "text" : "password";
+
+      button.textContent =
+        visible ? "Hide" : "Show";
+
+      button.setAttribute(
+        "aria-pressed",
+        String(visible)
+      );
+
+    });
+
+  });
+
+
+// SHARED SECURITY REQUEST
+
+async function submitSecurityChange(
+  endpoint,
+  payload,
+  messageId
+) {
+
+  if (
+    state.busy ||
+    !state.token ||
+    !state.profile?.email
+  ) {
+    return;
+  }
+
+  const generation = state.sessionGeneration;
+
+  const currentEmail = state.profile.email;
+
+  const buttons = document.querySelectorAll(
+    ".security-submit"
+  );
+
+  buttons.forEach(button => {
+    button.disabled = true;
+  });
+
+  setBusy(true);
+
+  showSecurityMessage(
+    messageId,
+    "",
+    ""
+  );
+
+  try {
+
+    const result = await api(endpoint, {
+
+      method: "PUT",
+
+      body: payload
+
+    });
+
+    if (
+      generation !== state.sessionGeneration
+    ) {
+      return;
+    }
+
+    if (!result?.success) {
+
+      throw new Error(
+        "Unable to update account"
+      );
+
+    }
+
+    const loginEmail =
+      result.email || currentEmail;
+
+    // Clear old session and return to login
+
+    endSession();
+
+    openCustomerAuth("login", null);
+
+    $("auth-form").elements.email.value =
+      loginEmail;
+
+    toast(
+      "Account updated. Please sign in again."
+    );
+
+  } catch (error) {
+
+    if (
+      generation === state.sessionGeneration
+    ) {
+
+      showSecurityMessage(
+        messageId,
+        error.message,
+        "error"
+      );
+
+    }
+
+  } finally {
+
+    buttons.forEach(button => {
+
+      button.disabled = false;
+
+    });
+
+    if (
+      generation === state.sessionGeneration
+    ) {
+
+      setBusy(false);
+
+    }
+
+  }
+
+}
+
+
+// CHANGE EMAIL
+
+$("changeEmailForm")?.addEventListener(
+  "submit",
+
+  async event => {
+
+    event.preventDefault();
+
+    const form = event.currentTarget;
+
+    const newEmail =
+      form.elements.new_email.value
+        .trim()
+        .toLowerCase();
+
+    const currentPassword =
+      form.elements.current_password.value;
+
+    await submitSecurityChange(
+
+      "/api/auth/change-email",
+
+      {
+
+        new_email: newEmail,
+
+        current_password: currentPassword
+
+      },
+
+      "changeEmailMessage"
+
+    );
+
+  }
+
+);
+
+
+// CHANGE PASSWORD
+
+$("changePasswordForm")?.addEventListener(
+  "submit",
+
+  async event => {
+
+    event.preventDefault();
+
+    const form = event.currentTarget;
+
+    const currentPassword =
+      form.elements.current_password.value;
+
+    const newPassword =
+      form.elements.new_password.value;
+
+    const confirmPassword =
+      form.elements.confirm_password.value;
+
+    if (newPassword !== confirmPassword) {
+
+      showSecurityMessage(
+
+        "changePasswordMessage",
+
+        "New passwords do not match."
+
+      );
+
+      return;
+
+    }
+
+    if (newPassword.length < 15) {
+
+      showSecurityMessage(
+
+        "changePasswordMessage",
+
+        "Use at least 15 characters."
+
+      );
+
+      return;
+
+    }
+
+    await submitSecurityChange(
+
+      "/api/auth/change-password",
+
+      {
+
+        current_password: currentPassword,
+
+        new_password: newPassword,
+
+        confirm_password: confirmPassword
+
+      },
+
+      "changePasswordMessage"
+
+    );
+
+  }
+
+);
+// ========================================
+// REGISTRATION PASSWORD VALIDATION
+// ========================================
+
+function updateSignupPasswordLength() {
+
+    const guide = $("signup-password-guide");
+
+    if (!guide) return;
+
+    const signup = state.authMode === "signup";
+
+    guide.hidden = !signup;
+
+    if (!signup) return;
+
+    const password = $("auth-password").value;
+
+    const length = Array.from(password).length;
+
+    const meter = $("password-length-meter");
+
+    const label = $("password-length-label");
+
+    const feedback = $("password-length-feedback");
+
+    meter.value = Math.min(length, 15);
+
+    label.textContent =
+        `${Math.min(length, 15)}/15 characters`;
+
+    const valid = length >= 15;
+
+    guide.classList.toggle(
+        "valid",
+        valid
+    );
+
+    feedback.textContent = valid
+
+        ? "✓ Minimum password length satisfied"
+
+        : `Enter ${15 - length} more characters.`;
+
+}
+
+
+$("auth-password").addEventListener(
+
+    "input",
+
+    updateSignupPasswordLength
+
+);
+// ========================================
+// PASSWORD RECOVERY INTERFACE
+// ========================================
+
+const recoveryDialog =
+    $("password-recovery-dialog");
+
+let recoveryResetPending = false;
+
+
+// OPEN FORGOT PASSWORD
+
+$("forgot-password-button")
+    .addEventListener("click", () => {
+
+        if (state.loadingAuth) return;
+
+        $("resetPasswordForm").reset();
+
+        $("recoveryEmail").value =
+            $("auth-form").elements.email.value;
+
+        showSecurityMessage(
+            "resetPasswordMessage",
+            "",
+            ""
         );
 
-        // Invalid or expired login token
+        recoveryDialog.showModal();
 
-        if (!state.token) {
+    });
 
-            $("session-restore").hidden = true;
 
-            showPublicHome();
+// CLOSE RECOVERY DIALOG
 
-            return;
-        }
+function closeRecoveryDialog() {
 
-        // Temporary loading error
+    if (!recoveryResetPending) {
 
-        $("session-restore").hidden = false;
-
-        $("restore-message").textContent =
-            "Unable to connect. Please try again.";
-
-        $("restore-retry").hidden = false;
-
-        $("restore-signout").hidden = false;
-
-    } finally {
-
-        setAuthLoading(false);
+        recoveryDialog.close();
 
     }
 
 }
 
 
-$("restore-retry").addEventListener(
-    "click",
-    initializeWebsite
+$("close-recovery-dialog")
+    .addEventListener(
+        "click",
+        closeRecoveryDialog
+    );
+
+
+$("back-to-signin")
+    .addEventListener(
+        "click",
+        closeRecoveryDialog
+    );
+
+
+recoveryDialog.addEventListener(
+    "cancel",
+    event => {
+
+        if (recoveryResetPending) {
+
+            event.preventDefault();
+
+        }
+
+    }
 );
 
-$("restore-signout").addEventListener(
-    "click",
-    endSession
+
+recoveryDialog.addEventListener(
+    "close",
+    () => {
+
+        $("resetPasswordForm").reset();
+
+        recoveryDialog
+            .querySelectorAll("[data-password-target]")
+            .forEach(button => {
+
+                $(button.dataset.passwordTarget).type =
+                    "password";
+
+                button.textContent = "Show";
+
+                button.setAttribute(
+                    "aria-pressed",
+                    "false"
+                );
+
+            });
+
+    }
 );
 
+
+// GENERATE RECOVERY CODE
+
+$("generateRecoveryForm")
+    .addEventListener(
+        "submit",
+        async event => {
+
+            event.preventDefault();
+
+            if (
+                state.busy ||
+                !state.token ||
+                !state.profile?.email
+            ) return;
+
+            const generation =
+                state.sessionGeneration;
+
+            const form = event.currentTarget;
+
+            const submit =
+                form.querySelector(
+                    'button[type="submit"]'
+                );
+
+            clearRecoveryCode();
+
+            showSecurityMessage(
+                "generateRecoveryMessage",
+                "",
+                ""
+            );
+
+            setBusy(true);
+
+            submit.disabled = true;
+
+            try {
+
+                const result = await api(
+
+                    "/api/auth/recovery-code",
+
+                    {
+
+                        method: "POST",
+
+                        body: {
+
+                            current_password:
+
+                                form.elements
+                                    .current_password
+                                    .value
+
+                        }
+
+                    }
+
+                );
+
+                if (
+                    generation !==
+                    state.sessionGeneration
+                ) return;
+
+                if (!result?.recovery_code) {
+
+                    throw new Error(
+                        "Unable to generate recovery code"
+                    );
+
+                }
+
+                $("recoveryCodeValue").textContent =
+                    result.recovery_code;
+
+                $("recoveryCodeExpiry").textContent =
+                    "Expires: " +
+                    new Date(
+                        result.expires_at * 1000
+                    ).toLocaleDateString("en-IN");
+
+                $("recoveryCodeOutput").hidden =
+                    false;
+
+                form.reset();
+
+            } catch (error) {
+
+                if (
+                    generation ===
+                    state.sessionGeneration
+                ) {
+
+                    showSecurityMessage(
+
+                        "generateRecoveryMessage",
+
+                        error.message,
+
+                        "error"
+
+                    );
+
+                }
+
+            } finally {
+
+                submit.disabled = false;
+
+                if (
+                    generation ===
+                    state.sessionGeneration
+                ) {
+
+                    setBusy(false);
+
+                }
+
+            }
+
+        }
+    );
+
+
+// CLEAR RECOVERY CODE FROM PAGE
+
+function clearRecoveryCode() {
+
+    $("recoveryCodeValue").textContent = "";
+
+    $("recoveryCodeExpiry").textContent = "";
+
+    $("recoveryCodeOutput").hidden = true;
+
+}
+
+
+// COPY RECOVERY CODE
+
+$("copy-recovery-code")
+    .addEventListener(
+        "click",
+        async () => {
+
+            const code =
+                $("recoveryCodeValue").textContent;
+
+            if (!code) return;
+
+            try {
+
+                await navigator.clipboard.writeText(
+                    code
+                );
+
+                toast("Recovery code copied.");
+
+            } catch {
+
+                toast(
+                    "Select and copy the code manually."
+                );
+
+            }
+
+        }
+    );
+
+
+// RESET FORGOTTEN PASSWORD
+
+$("resetPasswordForm")
+    .addEventListener(
+        "submit",
+        async event => {
+
+            event.preventDefault();
+
+            if (recoveryResetPending) return;
+
+            const form = event.currentTarget;
+
+            const email =
+                form.elements.email.value.trim();
+
+            const password =
+                form.elements.new_password.value;
+
+            const confirmation =
+                form.elements.confirm_password.value;
+
+            if (password !== confirmation) {
+
+                showSecurityMessage(
+
+                    "resetPasswordMessage",
+
+                    "Passwords do not match.",
+
+                    "error"
+
+                );
+
+                return;
+
+            }
+
+            recoveryResetPending = true;
+
+            $("reset-password-submit").disabled =
+                true;
+
+            $("close-recovery-dialog").disabled =
+                true;
+
+            $("back-to-signin").disabled =
+                true;
+
+            try {
+
+                const result = await api(
+
+                    "/api/auth/reset-password",
+
+                    {
+
+                        method: "POST",
+
+                        auth: false,
+
+                        body: {
+
+                            email,
+
+                            recovery_code:
+
+                                form.elements
+                                    .recovery_code
+                                    .value,
+
+                            new_password: password,
+
+                            confirm_password:
+
+                                confirmation
+
+                        }
+
+                    }
+
+                );
+
+                if (!result?.success) {
+
+                    throw new Error(
+                        "Unable to reset password"
+                    );
+
+                }
+
+                recoveryDialog.close();
+
+                openCustomerAuth("login", null);
+
+                $("auth-form").elements.email.value =
+                    email;
+
+                $("auth-form").elements.password.value =
+                    "";
+
+                toast(
+                    "Password reset. Please sign in."
+                );
+
+            } catch (error) {
+
+                showSecurityMessage(
+
+                    "resetPasswordMessage",
+
+                    error.message,
+
+                    "error"
+
+                );
+
+            } finally {
+
+                recoveryResetPending = false;
+
+                $("reset-password-submit").disabled =
+                    false;
+
+                $("close-recovery-dialog").disabled =
+                    false;
+
+                $("back-to-signin").disabled =
+                    false;
+
+            }
+
+        }
+    );
 
 initializeWebsite();

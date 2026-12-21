@@ -67,6 +67,37 @@ def tx(write=False, uid=None):
                 )
 
             yield conn
+            # Account recovery codes
+
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS recovery_codes (
+
+                user_id TEXT PRIMARY KEY
+                    REFERENCES users(id)
+                    ON DELETE CASCADE,
+
+                code_hash TEXT NOT NULL UNIQUE,
+
+                created DOUBLE PRECISION NOT NULL,
+
+                expires DOUBLE PRECISION NOT NULL
+
+            )
+        """)
+
+        # Password recovery rate limiting
+
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS recovery_attempts (
+
+                bucket_key TEXT PRIMARY KEY,
+
+                attempts INTEGER NOT NULL DEFAULT 1,
+
+                expires DOUBLE PRECISION NOT NULL
+
+            )
+        """)
 
 # Initialize PostgreSQL database
 def init():
@@ -380,6 +411,7 @@ def login(email, password):
             SELECT id, password
             FROM users
             WHERE email = %s
+            FOR UPDATE
             """,
             (email.strip().lower(),)
         ).fetchone()

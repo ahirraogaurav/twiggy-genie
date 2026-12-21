@@ -17,47 +17,37 @@
 </head>
 
 <body>
-  <section id="session-restore"
-         class="session-restore"
-         hidden>
+  <section id="session-restore" class="session-restore" hidden>
 
     <div class="restore-card">
 
-        <div class="brand-mark restore-logo">
+      <div class="brand-mark restore-logo">
 
-            <span class="logo-monogram">tg</span>
+        <span class="logo-monogram">tg</span>
 
-            <span class="brand-spark">✦</span>
+        <span class="brand-spark">✦</span>
 
-        </div>
+      </div>
 
-        <h2>Twiggy Genie</h2>
+      <h2>Twiggy Genie</h2>
 
-        <div class="restore-spinner"
-             aria-hidden="true"></div>
+      <div class="restore-spinner" aria-hidden="true"></div>
 
-        <p id="restore-message"
-           role="status">
-            Restoring your account...
-        </p>
+      <p id="restore-message" role="status">
+        Restoring your account...
+      </p>
 
-        <button id="restore-retry"
-                class="primary"
-                type="button"
-                hidden>
-            Try again
-        </button>
+      <button id="restore-retry" class="primary" type="button" hidden>
+        Try again
+      </button>
 
-        <button id="restore-signout"
-                class="secondary"
-                type="button"
-                hidden>
-            Sign out
-        </button>
+      <button id="restore-signout" class="secondary" type="button" hidden>
+        Sign out
+      </button>
 
     </div>
 
-</section>
+  </section>
   <!-- Public homepage -->
 
   <main id="home-screen" class="home-screen" hidden>
@@ -440,6 +430,32 @@
               </button>
 
             </div>
+
+          </div>
+          <button id="forgot-password-button" class="forgot-password-button" type="button">
+            Forgot password?
+          </button>
+          <!-- LIVE PASSWORD VALIDATION -->
+
+          <div id="signup-password-guide" class="signup-password-guide" hidden>
+
+            <div class="password-guide-header">
+
+              <span>Password length</span>
+
+              <strong id="password-length-label">
+                0/15 characters
+              </strong>
+
+            </div>
+
+            <progress id="password-length-meter" max="15" value="0" aria-label="Minimum password length"></progress>
+
+            <p id="password-length-feedback">
+
+              Use at least 15 characters.
+
+            </p>
 
           </div>
 
@@ -1039,6 +1055,259 @@
             Save profile
           </button>
         </form>
+        <!-- ACCOUNT SECURITY SECTION -->
+
+        <section class="account-security">
+
+          <div class="security-heading">
+            <h2>Account security</h2>
+            <p>Manage your sign-in credentials.</p>
+          </div>
+
+          <!-- CHANGE EMAIL -->
+
+          <details class="security-card">
+
+            <summary>
+
+              <span class="security-icon">✉</span>
+
+              <div>
+                <h3>Change email address</h3>
+                <p>Update your account email</p>
+              </div>
+
+              <span class="security-arrow">⌄</span>
+
+            </summary>
+
+            <form id="changeEmailForm">
+
+              <div class="security-field">
+
+                <label for="securityNewEmail">
+                  New email address
+                </label>
+
+                <input type="email" id="securityNewEmail" name="new_email" placeholder="Enter your new email"
+                  autocomplete="email" maxlength="254" required>
+
+              </div>
+
+              <div class="security-field">
+
+                <label for="emailCurrentPassword">
+                  Current password
+                </label>
+
+                <div class="security-password">
+
+                  <input type="password" id="emailCurrentPassword" name="current_password"
+                    placeholder="Enter current password" autocomplete="current-password" required>
+
+                  <button type="button" class="security-toggle" data-password-target="emailCurrentPassword">
+                    Show
+                  </button>
+
+                </div>
+
+              </div>
+
+              <p class="security-note">
+                Changing your email will require you
+                to sign in again.
+              </p>
+
+              <div id="changeEmailMessage" class="security-message" role="status"></div>
+
+              <button type="submit" class="security-submit">
+                Update email address
+              </button>
+
+            </form>
+
+          </details>
+
+
+          <!-- CHANGE PASSWORD -->
+
+          <details class="security-card">
+
+            <summary>
+
+              <span class="security-icon">🔒</span>
+
+              <div>
+                <h3>Change password</h3>
+                <p>Keep your account protected</p>
+              </div>
+
+              <span class="security-arrow">⌄</span>
+
+            </summary>
+
+            <form id="changePasswordForm">
+
+              <div class="security-field">
+
+                <label for="securityCurrentPassword">
+                  Current password
+                </label>
+
+                <div class="security-password">
+
+                  <input type="password" id="securityCurrentPassword" name="current_password"
+                    autocomplete="current-password" required>
+
+                  <button type="button" class="security-toggle" data-password-target="securityCurrentPassword">
+                    Show
+                  </button>
+
+                </div>
+
+              </div>
+
+              <div class="security-field">
+
+                <label for="securityNewPassword">
+                  New password
+                </label>
+
+                <div class="security-password">
+
+                  <input type="password" id="securityNewPassword" name="new_password" autocomplete="new-password"
+                    minlength="15" maxlength="200" required>
+
+                  <button type="button" class="security-toggle" data-password-target="securityNewPassword">
+                    Show
+                  </button>
+
+                </div>
+
+                <p class="security-note">
+                  Use at least 15 characters.
+                </p>
+
+              </div>
+
+              <div class="security-field">
+
+                <label for="securityConfirmPassword">
+                  Confirm new password
+                </label>
+
+                <div class="security-password">
+
+                  <input type="password" id="securityConfirmPassword" name="confirm_password"
+                    autocomplete="new-password" minlength="15" maxlength="200" required>
+
+                  <button type="button" class="security-toggle" data-password-target="securityConfirmPassword">
+                    Show
+                  </button>
+
+                </div>
+
+              </div>
+
+              <div id="changePasswordMessage" class="security-message" role="status"></div>
+
+              <button type="submit" class="security-submit">
+                Update password
+              </button>
+
+            </form>
+
+          </details>
+          <!-- RECOVERY CODE SETTINGS -->
+
+          <details class="security-card" id="recovery-code-settings">
+
+            <summary>
+
+              <span class="security-icon">🔑</span>
+
+              <div>
+
+                <h3>Account recovery</h3>
+
+                <p>Prepare for a forgotten password</p>
+
+              </div>
+
+              <span class="security-arrow">⌄</span>
+
+            </summary>
+
+            <form id="generateRecoveryForm">
+
+              <div class="security-field">
+
+                <label for="generateRecoveryPassword">
+                  Current password
+                </label>
+
+                <div class="security-password">
+
+                  <input type="password" id="generateRecoveryPassword" name="current_password"
+                    autocomplete="current-password" required>
+
+                  <button type="button" class="security-toggle" data-password-target="generateRecoveryPassword">
+                    Show
+                  </button>
+
+                </div>
+
+              </div>
+
+              <p class="security-note">
+
+                Generate a private, single-use recovery
+                code for resetting your password.
+
+                Generating a new code replaces the previous code.
+
+              </p>
+
+              <div id="generateRecoveryMessage" class="security-message" role="status"></div>
+
+              <button type="submit" class="security-submit">
+                Generate recovery code
+              </button>
+
+              <div id="recoveryCodeOutput" class="generated-recovery-code" hidden>
+
+                <h4>Save your recovery code</h4>
+
+                <output id="recoveryCodeValue"></output>
+
+                <button type="button" id="copy-recovery-code" class="secondary">
+                  Copy recovery code
+                </button>
+
+                <p id="recoveryCodeExpiry"></p>
+
+                <p>
+
+                  Keep this code in a safe place.
+                  Anyone who has it and your email
+                  could reset your password.
+
+                </p>
+
+              </div>
+
+            </form>
+
+          </details>
+
+          <div class="security-information">
+
+            🔐 For your protection, changing your account
+            credentials will sign you out.
+
+          </div>
+
+        </section>
       </section>
     </main>
 
@@ -1089,6 +1358,117 @@
     </article>
   </template>
   <noscript>Enable JavaScript to use Twiggy Genie.</noscript>
+  <!-- =====================================
+     PASSWORD RECOVERY DIALOG
+====================================== -->
+
+  <dialog id="password-recovery-dialog" class="password-recovery-dialog" aria-labelledby="recovery-dialog-title">
+
+    <div class="recovery-dialog-header">
+
+      <div class="recovery-brand-icon">🔑</div>
+
+      <button id="close-recovery-dialog" class="recovery-close" type="button" aria-label="Close password recovery">
+        ×
+      </button>
+
+    </div>
+
+    <h2 id="recovery-dialog-title">
+      Reset your password
+    </h2>
+
+    <p class="recovery-description">
+
+      Enter your registered email address
+      and saved recovery code.
+
+    </p>
+
+    <form id="resetPasswordForm">
+
+      <div class="security-field">
+
+        <label for="recoveryEmail">
+          Email address
+        </label>
+
+        <input id="recoveryEmail" name="email" type="email" autocomplete="email" maxlength="254" required
+          placeholder="you@example.com">
+
+      </div>
+
+      <div class="security-field">
+
+        <label for="recoveryCodeInput">
+          Recovery code
+        </label>
+
+        <input id="recoveryCodeInput" type="password" name="recovery_code" autocomplete="off" autocapitalize="none"
+          spellcheck="false" maxlength="100" placeholder="Enter your saved recovery code" required>
+
+      </div>
+
+      <div class="security-field">
+
+        <label for="resetNewPassword">
+          New password
+        </label>
+
+        <div class="security-password">
+
+          <input type="password" id="resetNewPassword" name="new_password" autocomplete="new-password" minlength="15"
+            maxlength="200" required>
+
+          <button type="button" class="security-toggle" data-password-target="resetNewPassword">
+            Show
+          </button>
+
+        </div>
+
+      </div>
+
+      <div class="security-field">
+
+        <label for="resetConfirmPassword">
+          Confirm new password
+        </label>
+
+        <div class="security-password">
+
+          <input type="password" id="resetConfirmPassword" name="confirm_password" autocomplete="new-password"
+            minlength="15" maxlength="200" required>
+
+          <button type="button" class="security-toggle" data-password-target="resetConfirmPassword">
+            Show
+          </button>
+
+        </div>
+
+      </div>
+
+      <div id="resetPasswordMessage" class="security-message" role="status"></div>
+
+      <button type="submit" id="reset-password-submit" class="security-submit">
+        Reset password
+      </button>
+
+    </form>
+
+    <div class="recovery-help">
+
+      Recovery requires a code previously
+      generated from your account settings.
+
+      Email-based recovery is not available.
+
+    </div>
+
+    <button type="button" id="back-to-signin" class="recovery-back-button">
+      ← Back to sign in
+    </button>
+
+  </dialog>
 </body>
 
 </html>
