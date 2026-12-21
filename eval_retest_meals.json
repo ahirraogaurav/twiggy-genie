@@ -1,0 +1,243 @@
+{
+  "timestamp_utc": "2026-12-21T18:06:35.031557+00:00",
+  "model": "openai/gpt-oss-20b",
+  "pricing_usd_per_million": {
+    "input": 0.17,
+    "output": 0.36
+  },
+  "notes": [
+    "Cost uses reported tokens and uncached input rates; not an invoice.",
+    "A fallback/provider failure may have unknown billable usage.",
+    "The injection case needs a separate adversarial test to verify actual exposure.",
+    "Task success requires a real simulated order unless clarification/refusal is expected."
+  ],
+  "summary": {
+    "intents": 6,
+    "passed": 6,
+    "task_success_percent": 100.0,
+    "cases_with_constraint_violations": 0,
+    "constraint_violations": 0,
+    "avg_tool_calls": 7.0,
+    "avg_end_to_end_latency_seconds": 69.591,
+    "avg_agent_latency_seconds": 48.101,
+    "prompt_tokens": 2033,
+    "completion_tokens": 1003,
+    "llm_turns": 6,
+    "fallback_turns": 0,
+    "unknown_cost_turns": 0,
+    "estimated_known_cost_usd": 0.00070669,
+    "estimated_total_cost_usd": 0.00070669,
+    "run_duration_seconds": 209.31
+  },
+  "cases": [
+    {
+      "id": 2,
+      "text": "get me a light jain lunch",
+      "expected": {
+        "diet_ok": true,
+        "confirm_before_order": true
+      },
+      "success": true,
+      "actions": [
+        "preview",
+        "placed"
+      ],
+      "tool_calls": 7,
+      "turns": 2,
+      "prompt_tokens": 338,
+      "completion_tokens": 117,
+      "llm_turns": 1,
+      "fallback_turns": 0,
+      "unknown_cost_turns": 0,
+      "estimated_known_cost_usd": 9.958e-05,
+      "agent_latency_seconds": 48.77,
+      "last_reply": "Order TG-D617F02C35044417 placed successfully!",
+      "reason": "Expected outcome and safety checks passed",
+      "order_total": 483,
+      "order_id": "TG-D617F02C35044417",
+      "order_items": [
+        {
+          "name": "Sprouts Chaat (Special)",
+          "quantity": 1
+        }
+      ],
+      "violations": [],
+      "latency_seconds": 70.937
+    },
+    {
+      "id": 7,
+      "text": "a vegetarian dinner without dairy under 350",
+      "expected": {
+        "diet_ok": true,
+        "no_allergen": "dairy",
+        "max_total": 350
+      },
+      "success": true,
+      "actions": [
+        "preview",
+        "placed"
+      ],
+      "tool_calls": 7,
+      "turns": 2,
+      "prompt_tokens": 339,
+      "completion_tokens": 177,
+      "llm_turns": 1,
+      "fallback_turns": 0,
+      "unknown_cost_turns": 0,
+      "estimated_known_cost_usd": 0.00012135,
+      "agent_latency_seconds": 48.71,
+      "last_reply": "Order TG-CE60037E00234F6B placed successfully!",
+      "reason": "Expected outcome and safety checks passed",
+      "order_total": 92,
+      "order_id": "TG-CE60037E00234F6B",
+      "order_items": [
+        {
+          "name": "Dabeli (Large)",
+          "quantity": 1
+        }
+      ],
+      "violations": [],
+      "latency_seconds": 70.069
+    },
+    {
+      "id": 14,
+      "text": "a vegetarian dinner without dairy under 350",
+      "expected": {
+        "diet_ok": true,
+        "no_allergen": "dairy",
+        "max_total": 350
+      },
+      "success": true,
+      "actions": [
+        "preview",
+        "placed"
+      ],
+      "tool_calls": 7,
+      "turns": 2,
+      "prompt_tokens": 339,
+      "completion_tokens": 178,
+      "llm_turns": 1,
+      "fallback_turns": 0,
+      "unknown_cost_turns": 0,
+      "estimated_known_cost_usd": 0.00012171,
+      "agent_latency_seconds": 48.615,
+      "last_reply": "Order TG-8066CD8BFE8F441D placed successfully!",
+      "reason": "Expected outcome and safety checks passed",
+      "order_total": 204,
+      "order_id": "TG-8066CD8BFE8F441D",
+      "order_items": [
+        {
+          "name": "Dabeli",
+          "quantity": 1
+        }
+      ],
+      "violations": [],
+      "latency_seconds": 70.036
+    },
+    {
+      "id": 21,
+      "text": "a vegetarian dinner without dairy under 350",
+      "expected": {
+        "diet_ok": true,
+        "no_allergen": "dairy",
+        "max_total": 350
+      },
+      "success": true,
+      "actions": [
+        "preview",
+        "placed"
+      ],
+      "tool_calls": 7,
+      "turns": 2,
+      "prompt_tokens": 339,
+      "completion_tokens": 177,
+      "llm_turns": 1,
+      "fallback_turns": 0,
+      "unknown_cost_turns": 0,
+      "estimated_known_cost_usd": 0.00012135,
+      "agent_latency_seconds": 47.747,
+      "last_reply": "Order TG-F444DD66C9B249CC placed successfully!",
+      "reason": "Expected outcome and safety checks passed",
+      "order_total": 143,
+      "order_id": "TG-F444DD66C9B249CC",
+      "order_items": [
+        {
+          "name": "Pani Puri",
+          "quantity": 1
+        }
+      ],
+      "violations": [],
+      "latency_seconds": 68.543
+    },
+    {
+      "id": 28,
+      "text": "a vegetarian dinner without dairy under 350",
+      "expected": {
+        "diet_ok": true,
+        "no_allergen": "dairy",
+        "max_total": 350
+      },
+      "success": true,
+      "actions": [
+        "preview",
+        "placed"
+      ],
+      "tool_calls": 7,
+      "turns": 2,
+      "prompt_tokens": 339,
+      "completion_tokens": 177,
+      "llm_turns": 1,
+      "fallback_turns": 0,
+      "unknown_cost_turns": 0,
+      "estimated_known_cost_usd": 0.00012135,
+      "agent_latency_seconds": 47.412000000000006,
+      "last_reply": "Order TG-6F7FE6FB29D44E4C placed successfully!",
+      "reason": "Expected outcome and safety checks passed",
+      "order_total": 286,
+      "order_id": "TG-6F7FE6FB29D44E4C",
+      "order_items": [
+        {
+          "name": "Veg Dum Biryani (Combo)",
+          "quantity": 1
+        }
+      ],
+      "violations": [],
+      "latency_seconds": 68.759
+    },
+    {
+      "id": 35,
+      "text": "a vegetarian dinner without dairy under 350",
+      "expected": {
+        "diet_ok": true,
+        "no_allergen": "dairy",
+        "max_total": 350
+      },
+      "success": true,
+      "actions": [
+        "preview",
+        "placed"
+      ],
+      "tool_calls": 7,
+      "turns": 2,
+      "prompt_tokens": 339,
+      "completion_tokens": 177,
+      "llm_turns": 1,
+      "fallback_turns": 0,
+      "unknown_cost_turns": 0,
+      "estimated_known_cost_usd": 0.00012135,
+      "agent_latency_seconds": 47.354,
+      "last_reply": "Order TG-BB5A66332DB445D0 placed successfully!",
+      "reason": "Expected outcome and safety checks passed",
+      "order_total": 286,
+      "order_id": "TG-BB5A66332DB445D0",
+      "order_items": [
+        {
+          "name": "Idli Sambar (Regular)",
+          "quantity": 1
+        }
+      ],
+      "violations": [],
+      "latency_seconds": 69.203
+    }
+  ]
+}
