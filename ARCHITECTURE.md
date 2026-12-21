@@ -598,6 +598,7 @@ and retains DNS rebinding protection.
 
 Remote MCP connection, order preview and simulated
 order placement have been successfully demonstrated.
+
 ## 19. Limitations and Future Improvements
 
 - No real payments or restaurant fulfilment.
