@@ -3,7 +3,7 @@ import asyncio
 from typing import Literal
 from typing import Annotated
 from pydantic import Field
-
+from mcp.server.transport_security import TransportSecuritySettings
 from mcp.server.fastmcp import FastMCP
 from mcp.server.auth.provider import AccessToken
 from mcp.server.auth.settings import AuthSettings
@@ -85,11 +85,14 @@ mcp = FastMCP(
             "localhost",
             "localhost:*",
             "127.0.0.1",
-            "127.0.0.1:*"
+            "127.0.0.1:*",
+            "twiggy-genie-9s6c.onrender.com",
+        "twiggy-genie-9s6c.onrender.com:*"
         ],
         allowed_origins=[
             "http://localhost:*",
-            "http://127.0.0.1:*"
+            "http://127.0.0.1:*",
+            "https://twiggy-genie-9s6c.onrender.com"
         ]
     )
 )
