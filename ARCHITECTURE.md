@@ -565,16 +565,39 @@ allows the commerce backend to reject unsafe actions.
 
 ## 18. Deployment Architecture
 
-The intended deployment consists of:
+```mermaid
+flowchart TD
 
-- A hosted FastAPI application
-- A hosted Neon PostgreSQL database
-- Groq LLM API integration
-- A public HTTPS MCP endpoint
-- A browser-accessible Genie dashboard
+    G[GitHub Repository] --> R[Render Docker Web Service]
 
-The final public URLs will be recorded after deployment.
+    U[Customer Browser] --> R
 
+    M[External MCP Client] --> R
+
+    R --> N[(Neon PostgreSQL)]
+
+    R --> L[Groq LLM API]
+```
+
+The FastAPI application is hosted on Render
+as a Docker-based web service.
+
+Production website:
+
+https://twiggy-genie-9s6c.onrender.com
+
+Production MCP endpoint:
+
+https://twiggy-genie-9s6c.onrender.com/mcp
+
+The deployment uses environment variables for database
+credentials and LLM provider configuration.
+
+The MCP transport allows the production Render hostname
+and retains DNS rebinding protection.
+
+Remote MCP connection, order preview and simulated
+order placement have been successfully demonstrated.
 ## 19. Limitations and Future Improvements
 
 - No real payments or restaurant fulfilment.
