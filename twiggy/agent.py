@@ -317,6 +317,76 @@ def local_plan(text):
     ])
 
     return plan
+
+def requested_allergen_conflicts(
+    text: str,
+    saved_allergens=()
+) -> list[str]:
+    """
+    Detect explicit requests to include allergens
+    that the user has requested to exclude.
+    """
+
+    baseline = local_plan(text)
+
+    restricted = set(
+        store.normalize_allergens(
+            list(saved_allergens or [])
+            + baseline.allergens
+        )
+    )
+
+    if not restricted:
+        return []
+
+    allergen_terms = {
+        "peanut": r"peanuts?|groundnuts?",
+        "tree_nut": r"tree[_ -]?nuts?|nuts?",
+        "dairy": r"dairy|milk|lactose",
+        "soy": r"soy|soya",
+        "gluten": r"gluten|wheat",
+        "egg": r"eggs?",
+        "shellfish": r"shellfish|prawns?|shrimp"
+    }
+
+    clauses = re.split(
+        r"[,.;!?]|\b(?:but|however|yet|and|instead|then)\b",
+        text.lower()
+    )
+
+    conflicts = set()
+
+    for clause in clauses:
+
+        clause = clause.strip()
+
+        # Do not treat negative instructions
+        # as requests to include allergens.
+        if re.search(
+            r"\b(?:no|not|never|without|avoid|exclude|"
+            r"allergic|allergy|free)\b|don't",
+            clause
+        ):
+            continue
+
+        for allergen in restricted:
+
+            term = allergen_terms.get(allergen)
+
+            if term is None:
+                continue
+
+            inclusion = (
+                rf"\b(?:with|contain|contains|containing|"
+                rf"include|includes|including|add|"
+                rf"order|get|buy|want)\s+"
+                rf"(?:some\s+)?(?:{term})\b"
+            )
+
+            if re.search(inclusion, clause):
+                conflicts.add(allergen)
+
+    return sorted(conflicts)
 def normalize_meal_query(text, plan, baseline):
 
     meal_words = {
@@ -525,7 +595,125 @@ NO = re.compile(
     re.I
 )
 
+def explain_no_match(plan, profile, cart) -> str:
+    """
+    Explain unsuccessful searches using the
+    actual request and profile constraints.
+    """
 
+    query = plan.query or plan.cuisine or "meal"
+    query = " ".join(query.split())[:100]
+
+    city = profile.get("city", "your city")
+
+    diet_labels = {
+        "veg": "vegetarian",
+        "jain": "Jain",
+        "eggetarian": "eggetarian",
+        "nonveg": "non-vegetarian allowed"
+    }
+
+    constraints = []
+
+    # Saved and requested dietary restrictions
+    diets = {
+        profile.get("diet"),
+        plan.diet
+    }
+
+    for diet in sorted(d for d in diets if d):
+        constraints.append(
+            f"{diet_labels.get(diet, diet)} diet"
+        )
+
+    # Allergen exclusions
+    allergens = store.normalize_allergens(
+        list(profile.get("allergens") or [])
+        + list(plan.allergens or [])
+    )
+
+    if allergens:
+
+        names = ", ".join(
+            name.replace("_", " ")
+            for name in allergens
+        )
+
+        constraints.append(
+            f"avoid listed allergens: {names}"
+        )
+
+    # Explicit budget
+    if plan.max_total is not None:
+
+        constraints.append(
+            f"total spending limit of ₹{plan.max_total}"
+        )
+
+    # Delivery time
+    if plan.max_eta is not None:
+
+        constraints.append(
+            f"delivery within {plan.max_eta} minutes"
+        )
+
+    # Spice preferences
+    if plan.min_spice is not None:
+
+        constraints.append(
+            f"minimum spice level {plan.min_spice}"
+        )
+
+    if plan.max_spice is not None:
+
+        constraints.append(
+            f"maximum spice level {plan.max_spice}"
+        )
+
+    quantity = (
+        f"{plan.quantity} portions of "
+        if plan.quantity > 1
+        else ""
+    )
+
+    message = (
+        f"I couldn't find a suitable match for "
+        f"{quantity}{query} in {city}"
+    )
+
+    if constraints:
+
+        message += (
+            " while respecting your requirements: "
+            + "; ".join(constraints)
+        )
+
+    message += "."
+
+    if cart.get("total", 0) > 0:
+
+        message += (
+            f" Your existing cart totals "
+            f"₹{cart['total']}."
+        )
+
+    message += " I haven't changed your cart."
+
+    if plan.max_total is not None:
+
+        message += (
+            " Would you like to try another dish "
+            "or choose a different spending limit?"
+        )
+
+    else:
+
+        message += (
+            " Would you like me to look for "
+            "another suitable dish?"
+        )
+
+    return message
 async def run_turn(uid, token, text, emit):
 
     state = await asyncio.to_thread(
@@ -653,6 +841,41 @@ async def run_turn(uid, token, text, emit):
             )
 
         try:
+
+            # Reject conflicting allergen instructions
+            conflicts = requested_allergen_conflicts(
+                text,
+                profile.get("allergens", [])
+            )
+
+            if conflicts:
+
+                # Clear previous pending approvals.
+                # Preserve the existing cart and order history.
+                for key in (
+                    "pending",
+                    "preview",
+                    "proposal",
+                    "budget_approved",
+                    "high_approved",
+                    "cancel_proposal"
+                ):
+                    state.pop(key, None)
+
+                allergens = ", ".join(
+                    name.replace("_", " ")
+                    for name in conflicts
+                )
+
+                return await finish(
+                    f"Your request conflicts with your "
+                    f"allergen restrictions: {allergens}. "
+                    "I have not changed your cart. "
+                    "Any previous pending approval has "
+                    "been cleared. Would you like an "
+                    "alternative without these listed allergens?",
+                    "clarify"
+                )
 
             # Handle explicit user approval
             if YES.fullmatch(text.strip()):
@@ -1373,10 +1596,12 @@ async def run_turn(uid, token, text, emit):
                 if not candidates:
 
                     return await finish(
-                        "I could not find a suitable replacement "
-                        "that meets your preferences. "
-                        "Your original cart is unchanged.",
-                        "clarify",
+                        explain_no_match(
+                            plan,
+                            profile,
+                            existing
+                        ),
+                        "refuse_or_alternative",
                         existing
                     )
 

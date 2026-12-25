@@ -1106,6 +1106,24 @@ The tests use separate test accounts and cover both successful operations and fa
 
 ---
 
+## Latest Regression Validation - 26 December 2026
+
+| Test Category | Result |
+|---|---|
+| API and account security tests | 15/15 passed |
+| Allergen conflict tests | 8/8 passed |
+| Contextual failure response tests | 4/4 passed |
+| Total automated regression tests | 27/27 passed |
+| Prompt injection checks | 8/8 passed |
+| Confirmation security checks | 7/7 passed |
+| Regression execution time | 129.900 seconds |
+| Previously recorded full intent evaluation | 85% |
+| Observed violations in recorded intent evaluation | 0 |
+
+The latest improvements introduce deterministic
+allergen conflict detection, clearing of pending
+approvals and contextual failure responses.
+
 ## 21. Account Management and Recovery
 
 Twiggy Genie provides:

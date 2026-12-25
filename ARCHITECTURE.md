@@ -18,34 +18,30 @@ It consists of three main components:
 
 ```mermaid
 flowchart TD
+    U[Customer Browser] --> API[FastAPI Application]
 
-    U[Customer] --> W[Genie Web Interface]
-
-    W --> A[Genie AI Agent]
+    API --> AUTH[Authentication]
+    AUTH --> A[Genie AI Agent]
+    AUTH --> C[Commerce Services]
 
     A --> L[Groq LLM]
+    A --> F[Local Parser Fallback]
+    A --> MC[Internal MCP Client]
 
-    A --> MC[MCP Client]
-
-    E[External MCP-Compatible Assistant] --> M[MCP Server]
-
+    E[External AI Assistant] --> M[MCP Server]
     MC --> M
 
-    M --> AU[Bearer Authentication]
+    M --> MA[Bearer Authentication]
+    MA --> C
 
-    AU --> C[Commerce Services]
-
-    C --> G[Deterministic Guardrails]
-
-    G --> DB[(Neon PostgreSQL)]
-
-    C --> DS[Restaurant and Dish Dataset]
+    C --> G[Deterministic Safety Guardrails]
+    C --> DS[Restaurant and Dish Catalogue]
+    C --> S[Persistence Layer]
+    S --> DB[(Neon PostgreSQL)]
 
     C --> OS[Order Status Simulator]
-
     OS --> SSE[Server-Sent Events]
-
-    SSE --> W
+    SSE --> U
 ```
 
 The external MCP client and the internal Genie agent
@@ -84,6 +80,12 @@ Twiggy-Genie/
 |-- eval_final.json
 |-- .env
 |-- .gitignore
+|-- tests/
+|   |-- test_api.py
+|   |-- test_account_security.py
+|
+|-- Dockerfile
+|-- .env.example
 ```
 
 The `.env` file is local configuration and must not
@@ -183,13 +185,13 @@ It handles:
 
 ```mermaid
 erDiagram
-
     USERS ||--o{ TOKENS : owns
     USERS ||--o{ CART : owns
     USERS ||--o{ CONFIRMATIONS : owns
     USERS ||--o{ ORDERS : places
     USERS ||--o| CHAT_STATE : stores
     USERS ||--o{ FAVORITES : saves
+    USERS ||--o{ RECOVERY_CODES : generates
 ```
 
 ### users
@@ -236,6 +238,16 @@ Associates saved dish IDs with authenticated users.
 Restaurant and dish catalogue information is loaded
 from the provided dataset rather than being duplicated
 into every user's database records.
+
+### recovery_codes
+
+Stores hashed account recovery codes and their
+associated user information and expiration times.
+
+### recovery_attempts
+
+Stores information used to track and limit
+password recovery attempts.
 
 ## 6. Authentication and User Isolation
 
@@ -539,6 +551,30 @@ Results:
 The separate security evaluation checks prompt
 injection filtering and confirmation misuse.
 
+### Latest Regression Validation
+
+Test date: 25 December 2026 documentation review.
+
+The regression tests executed on 24 December 2026
+produced the following recorded results:
+
+- API and account tests: 15/15 passed.
+- Prompt injection checks: 8/8 passed.
+- Confirmation security checks: 7/7 passed.
+- Full intent evaluation: 34/40 passed.
+- Task success rate: 85%.
+- Observed constraint violations: 0.
+- Git history scan: 7 commits scanned, no leaks detected.
+
+The remaining unsuccessful evaluation cases were
+investigated against the supplied dataset.
+
+The investigation identified unavailable biryani
+requests, unavailable qualifying desserts and a
+restaurant-name mismatch.
+
+The original evaluation results remain unchanged.
+
 ## 17. Design Decisions
 
 ### Why FastAPI?
@@ -562,6 +598,18 @@ LLM-generated decisions can be incorrect.
 
 Separating planning from deterministic execution
 allows the commerce backend to reject unsafe actions.
+
+### Engineering Trade-offs
+
+| Decision | Benefit | Limitation |
+|---|---|---|
+| Static catalogue | Predictable and reproducible food discovery | Limited to supplied restaurant information |
+| PostgreSQL | Persistent data and transactional updates | External database dependency |
+| LLM-based planning | Flexible natural language understanding | Provider latency and possible interpretation errors |
+| Local parser fallback | Supports selected requests when the LLM fails | Reduced natural language coverage |
+| Explicit confirmation | Greater user control and ordering safety | Requires additional conversation turns |
+| Simulated delivery | Reproducible ordering and tracking demonstration | Does not represent actual delivery operations |
+| Deterministic guardrails | Independent validation of sensitive operations | Depends on accurate catalogue metadata |
 
 ## 18. Deployment Architecture
 
@@ -628,6 +676,30 @@ the previous code.
 
 Email ownership verification is outside the current
 prototype scope.
+
+## Failure Handling Strategy
+
+The application is designed to handle unsuccessful
+operations without silently weakening user restrictions.
+
+| Failure scenario | Application behaviour |
+|---|---|
+| LLM provider unavailable | Use local rule-based parsing for supported requests |
+| No matching dishes | Return a safe refusal or request an alternative |
+| Ambiguous request | Ask a clarifying question |
+| Dietary violation | Reject the unsafe cart operation |
+| Allergen violation | Reject the unsafe dish |
+| Explicit budget exceeded | Reject the operation |
+| Default budget exceeded | Request additional approval |
+| Invalid authentication | Reject unauthorized access |
+| Expired confirmation | Reject order placement |
+| Stale confirmation | Require a fresh order preview |
+| Reused confirmation | Reject repeated placement |
+| Cross-user confirmation | Reject access |
+| Closed restaurant | Prevent unavailable ordering |
+
+The backend performs independent validation rather
+than relying entirely on LLM-generated decisions.
 
 ## 20. Limitations and Future Improvements
 
